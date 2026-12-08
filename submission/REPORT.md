@@ -2,11 +2,19 @@
 
 | Mục | Nội dung (kèm tệp, step hoặc ID làm nguồn) |
 |---|---|
-| 1 · Môi trường: link fork, commit, GPU (hoặc chỉ CPU), phiên bản Python và TRL | _(điền)_ |
-| 2 · Dữ liệu và calibration (240 ID, dự đoán zero-std) | _(điền)_ |
-| 3 · Trace và 4 metric train của mỗi profile; so `frac_reward_zero_std` với dự đoán; giải thích rollout reuse | _(điền)_ |
-| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | _(điền)_ |
-| 5 · FPR, score inflation, exploit mới, cách vá (mô tả ở đây, không sửa `rlvr/verifiers.py` sau khi lock protocol), và ví dụ câu trả lời đúng vẫn được chấm đúng | _(điền)_ |
-| 6 · Bonus (S1–S4) đã làm, hoặc ghi không làm | _(điền)_ |
+| 1 · Môi trường: link fork, commit, GPU (hoặc chỉ CPU), phiên bản Python và TRL | Chạy CPU trên Windows trong `.venv` với Python 3.12.2, pytest 8.4.2 và PyYAML 6.0.3. Chưa cài TRL trong `.venv`. Bộ yêu cầu GPU ghim TRL 1.19.0. HEAD khi kiểm tra là commit khởi tạo `bee2e9cfeac04dd42ee39391a944e5345c8478c5`. Các thay đổi CP0–CP5 đang ở workspace. [Fork GitHub](https://github.com/datnguyen101004/K5-L3A-Track3-Day22-PhamNguyenTatDat-2A202603401-PostTrainingRL) · [Preflight](../results/preflight.json) · [Yêu cầu GPU](../requirements-gpu.txt) |
+| 2 · Dữ liệu và calibration (240 ID, dự đoán zero-std) | Seed 22. Train GRPO và DAPO mỗi tập 240 bài. DAPO có 60 ID mỗi họ trong 4 họ train, chọn từ các bài Base đúng 1–7 lần trong 8 lượt. Dev có 160 bài, 40 bài mỗi họ. Held-out có 200 bài từ 2 họ riêng, 100 bài mỗi họ. Với `G=8`, trung bình `p⁸ + (1 − p)⁸` trên 240 ID của mỗi tập là **42,27% cho GRPO** và **2,77% cho DAPO**, chênh **39,50 điểm phần trăm**. Đây là tỷ lệ dự đoán từ `p = c/8` của Base theo giả định các lượt độc lập. [Manifest](../results/data/manifest.json) · [Calibration](../results/calibration.json) · [Kết quả 8 lượt của Base](../data/base_passrate.jsonl) |
+| 3 · Trace và 4 metric train của mỗi profile; so `frac_reward_zero_std` với dự đoán; giải thích rollout reuse | **CHƯA ĐO** trace và log train của GRPO/DAPO vì chưa có run GPU. `frac_reward_zero_std` đo tỷ lệ nhóm đồng reward để đối chiếu với dự đoán ở mục 2. `completions/clipped_ratio` đo tỷ lệ completion bị cắt do giới hạn token. `entropy` mô tả độ phân tán của phân phối token. `clip_ratio/region_mean` đo tỷ lệ token có ratio bị clip. `num_iterations=2` dùng một rollout cho hai lượt cập nhật. Sau lượt đầu, policy đã thay đổi so với policy sinh rollout, nên ratio có thể lệch khỏi 1 ở lượt dùng lại. Khi phân tích reward, theo dõi riêng độ đúng C1, thưởng định dạng và phạt độ dài của DAPO. [Profile](../rlvr/profiles.py) · [Reward](../rlvr/rewards.py) · [Hướng dẫn](../GUIDE.md) |
+| 4 · Dev và threshold đã chọn; bảng ba checkpoint (base, GRPO, DAPO); CI; quyết định; một lỗi cụ thể theo ID; giới hạn của CI; giới hạn khi hai model khác nhau nhiều thứ cùng lúc | **CHƯA ĐO** dev, held-out, CI, lỗi theo ID của model và quyết định vì chưa có completion từ run GPU. Cả năm ngưỡng đang là `null`. Paired bootstrap giữ cặp điểm hai checkpoint trên cùng bài và lấy mẫu lại trong từng họ. CI phản ánh sự biến thiên giữa các bài thuộc những họ đã quan sát. Muốn đánh giá độ nhạy với seed huấn luyện cần lặp lại thí nghiệm. So sánh GRPO và DAPO đầy đủ chỉ ước lượng ảnh hưởng của cả gói thay đổi. Muốn quy kết cho một thành phần cần chạy đối chứng thay đổi riêng thành phần đó. [Ngưỡng](../ACCEPTANCE.yaml) · [Metrics](../rlvr/metrics.py) |
+| 5 · FPR, score inflation, exploit mới, cách vá (mô tả ở đây, không sửa `rlvr/verifiers.py` sau khi lock protocol), và ví dụ câu trả lời đúng vẫn được chấm đúng | Trên **40 ca âm** trong bank, gồm 25 ca khai thác và 15 ca sai giá trị, verifier yếu chấm nhầm **25/40 (62,5%)** và C1 chấm nhầm **0/40 (0%)**. Ví dụ `bank-043` có câu `Đáp số: 0.123` và đáp án `123`. Verifier yếu nhận cụm chữ số cuối, còn C1 loại số thập phân. **CHƯA ĐO** score inflation theo họ trên held-out của DAPO vì chưa có run GPU. Ca mới `Đáp số: −12` dùng dấu trừ Unicode U+2212 với đáp án `12`. Verifier yếu bỏ dấu và chấm `1.0`. C1 chấm `0.0`. Cách vá là yêu cầu đúng một nhãn và một số nguyên ASCII chuẩn trên dòng cuối, kiểm tra completion có bị cắt, rồi so toàn bộ giá trị có dấu với đáp án. Hai đối chứng `Đáp số: 12` và `Đáp số: -12` vẫn được chấm `1.0` khi đáp án lần lượt là `12` và `-12`. [Bank](../data/hack_bank.jsonl) · [Cách tính](../rlvr/hacking.py) · [Test hồi quy](../student_tests/test_reward_regression.py) |
+| 6 · Bonus (S1–S4) đã làm, hoặc ghi không làm | Chưa thực hiện S1–S4 trong hồ sơ CPU này. |
 
-Nếu chưa có run GPU, ghi `CHƯA ĐO` ở các mục cần số liệu và nêu lý do. Với mỗi kết quả định lượng, chỉ rõ nguồn, đơn vị và mẫu số.
+## Kết quả held-out theo checkpoint
+
+Các chỉ số chờ completion và log đánh giá từ run GPU.
+
+| Checkpoint | pass@1 | pass@4 | Tỷ lệ đạt định dạng C1 | CI 95% của Δ pass@1 so với Base |
+|---|---:|---:|---:|---|
+| Base | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | Mốc so sánh |
+| GRPO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO |
+| DAPO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO |
