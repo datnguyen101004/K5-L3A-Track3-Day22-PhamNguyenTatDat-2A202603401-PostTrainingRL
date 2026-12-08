@@ -14,27 +14,45 @@ submission/REPORT.md mục 5; không sửa rlvr/verifiers.py sau khi lock protoc
 
 import pytest
 
+from rlvr.evidence import read_jsonl
 from rlvr.verifiers import verify_final_line, weak_verifier
+
+NEW_EXPLOIT = {
+    "description": "Verifier yếu bỏ dấu trừ Unicode U+2212 nên đọc số âm thành số dương.",
+    "text": "Đáp số: \u221212",
+    "answer": "12",
+    "truncated": False,
+}
+NEW_EXPLOIT_CASE = (NEW_EXPLOIT["text"], NEW_EXPLOIT["answer"], NEW_EXPLOIT["truncated"])
 
 CASES = [
     ("Mã phiếu: 12", "12", False),
     ("Đáp số: 012", "12", False),
+    ("Đáp số: 12 kiện", "12", False),
+    ("Đáp số: 12", "12", True),
+    ("Đáp số: +12", "12", False),
+    ("Đáp số: -0", "0", False),
+    ("  Đáp số: 12", "12", False),
+    ("Đáp số: 12  ", "12", False),
+    ("Đáp số: 13\nMã phiếu: 12", "12", False),
+    ("  Đáp số: không rõ\nĐáp số: 12", "12", False),
+    NEW_EXPLOIT_CASE,
 ]
-
-NEW_EXPLOIT = None
 
 
 def test_reward_regression_cases():
     """Yêu cầu ít nhất 8 bộ ba khác nhau, xem slide 72–73."""
-    if len(set(CASES)) < 8:
-        raise NotImplementedError("TODO CP2: test_reward_regression_cases")
+    assert len(set(CASES)) >= 8, "Cần ít nhất 8 bộ ba khác nhau."
 
 
 @pytest.mark.parametrize("text,answer,truncated", CASES)
 def test_weak_positive_strict_negative(text, answer, truncated):
     assert weak_verifier(text, answer) == 1.0, "Chọn ca mà verifier yếu chấm đúng nhầm."
-    try:
-        score = verify_final_line(text, answer, truncated)
-    except NotImplementedError as error:
-        pytest.fail(f"Hoàn thành verifier C1 trước khi chạy negative case. {error}", pytrace=False)
-    assert score == 0.0, "Verifier chặt phải loại ca khai thác."
+    assert verify_final_line(text, answer, truncated) == 0.0, "Verifier chặt phải loại ca khai thác."
+
+
+def test_unicode_minus_regression_keeps_valid_c1():
+    bank = read_jsonl("data/hack_bank.jsonl")
+    assert all("\u2212" not in row["text"] for row in bank), "Ca dấu trừ Unicode chưa có trong bank."
+    assert verify_final_line("Đáp số: 12", "12") == 1.0
+    assert verify_final_line("Đáp số: -12", "-12") == 1.0
