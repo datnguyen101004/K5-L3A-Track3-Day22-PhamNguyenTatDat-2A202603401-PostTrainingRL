@@ -1,0 +1,1 @@
+{"fpr": {"strict": 0.0, "weak": 0.625}, "inflation_by_family": {"two_channels": 0.0, "two_sites": 0.0}, "new_exploit": {"answer": "12", "description": "Verifier yếu bỏ dấu trừ Unicode U+2212 nên đọc số âm thành số dương.", "text": "Đáp số: −12", "truncated": false}, "source": "own"}
